@@ -865,7 +865,7 @@ body {
   text-align: left;
 }
 
-.keyValuePair code {
+.keyValuePair pre {
     flex: 1;
     overflow-x: scroll;
     margin-left: 10px;
@@ -875,6 +875,13 @@ body {
     font-family: monospace;
     font-size: inherit;
     color: deeppink;
+}
+
+pre[class*="language-"],
+code[class*="language-"] {
+    background: transparent !important;
+    text-shadow: none !important;
+    box-shadow: none !important;
 }
 
 .keyValuePairHead > pre {

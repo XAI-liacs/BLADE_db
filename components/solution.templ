@@ -49,15 +49,13 @@ templ Solution(solution database.GetSolutionsForRunRow) {
         </div>
         <div class="keyValuePair neumorphic-inner">
             <div class="key">Code</div>
-            <code class="value">
-	            <pre>
-		            if solution.Code.Valid {
-			            {solution.Code.String}
-		            } else {
-		            	...
-		            }
-	            </pre>
-            </code>
+            <pre class="value"><code class="language-python">
+            if solution.Code.Valid {
+                {solution.Code.String}
+            } else {
+                ...
+            }
+            </code></pre>
         </div>
         <div class="keyValuePair neumorphic-inner">
             <div class="key">Metadata</div>

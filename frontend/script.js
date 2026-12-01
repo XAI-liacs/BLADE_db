@@ -218,3 +218,9 @@ function closeModalView() {
     modal.setAttribute("aria-hidden", "true");
     document.body.classList.remove("modal-open");
 }
+
+
+// Code highlighting..
+document.addEventListener('htmx:afterSettle', (event) => {
+    Prism.highlightAllUnder(event.target);
+});
