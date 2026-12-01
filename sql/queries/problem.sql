@@ -12,3 +12,59 @@ RETURNING id;
 
 -- name: GetProblems :many
 SELECT * FROM problem;
+
+-- name: GetVisibleProblemsforUser :many
+
+SELECT
+    p.id,
+    p.name,
+    COUNT(DISTINCT er.run_id)::INT AS run_count
+
+FROM experiment e
+
+JOIN experiment_run er
+    ON er.experiment_id = e.id
+
+JOIN run_descriptor rd
+    ON rd.run_id = er.run_id
+
+JOIN problem p
+    ON p.id = rd.problem_id
+
+WHERE
+    e.is_public = TRUE
+    OR EXISTS (
+        SELECT 1
+        FROM user_experiment ue
+        WHERE ue.experiment_id = e.id
+          AND ue.user_id = sqlc.arg(user_id)
+    )
+
+GROUP BY p.id
+ORDER BY
+    CASE WHEN sqlc.arg(sort_by)::TEXT = 'Name' THEN p.name END ASC,
+    CASE WHEN sqlc.arg(sort_by)::TEXT = 'Top' THEN COUNT(DISTINCT er.run_id) END DESC,
+    p.id ASC;
+;
+
+
+-- name: GetProblemInfo :one
+
+SELECT
+    p.*,
+    COALESCE(
+        ARRAY_AGG(t.tag::TEXT) FILTER (WHERE t.id IS NOT NULL),
+        ARRAY[]::TEXT[]
+    )::TEXT[] AS tags
+
+FROM problem p
+
+LEFT JOIN tag_problem tp
+    ON p.id = tp.problem_id
+
+LEFT JOIN tag t
+    ON tp.tag_id = t.id
+
+WHERE p.id = sqlc.arg(problem_id)
+
+GROUP BY p.id;

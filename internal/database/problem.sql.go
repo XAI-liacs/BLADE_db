@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"github.com/sqlc-dev/pqtype"
 )
 
@@ -50,6 +51,55 @@ func (q *Queries) CreateProblem(ctx context.Context, arg CreateProblemParams) (u
 	return id, err
 }
 
+const getProblemInfo = `-- name: GetProblemInfo :one
+
+SELECT
+    p.id, p.name, p.hash, p.prompt, p.evaluator, p.minimisation, p.config,
+    COALESCE(
+        ARRAY_AGG(t.tag::TEXT) FILTER (WHERE t.id IS NOT NULL),
+        ARRAY[]::TEXT[]
+    )::TEXT[] AS tags
+
+FROM problem p
+
+LEFT JOIN tag_problem tp
+    ON p.id = tp.problem_id
+
+LEFT JOIN tag t
+    ON tp.tag_id = t.id
+
+WHERE p.id = $1
+
+GROUP BY p.id
+`
+
+type GetProblemInfoRow struct {
+	ID           uuid.UUID
+	Name         string
+	Hash         string
+	Prompt       string
+	Evaluator    string
+	Minimisation bool
+	Config       pqtype.NullRawMessage
+	Tags         []string
+}
+
+func (q *Queries) GetProblemInfo(ctx context.Context, problemID uuid.UUID) (GetProblemInfoRow, error) {
+	row := q.db.QueryRowContext(ctx, getProblemInfo, problemID)
+	var i GetProblemInfoRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Hash,
+		&i.Prompt,
+		&i.Evaluator,
+		&i.Minimisation,
+		&i.Config,
+		pq.Array(&i.Tags),
+	)
+	return i, err
+}
+
 const getProblems = `-- name: GetProblems :many
 SELECT id, name, hash, prompt, evaluator, minimisation, config FROM problem
 `
@@ -72,6 +122,74 @@ func (q *Queries) GetProblems(ctx context.Context) ([]Problem, error) {
 			&i.Minimisation,
 			&i.Config,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getVisibleProblemsforUser = `-- name: GetVisibleProblemsforUser :many
+
+SELECT
+    p.id,
+    p.name,
+    COUNT(DISTINCT er.run_id)::INT AS run_count
+
+FROM experiment e
+
+JOIN experiment_run er
+    ON er.experiment_id = e.id
+
+JOIN run_descriptor rd
+    ON rd.run_id = er.run_id
+
+JOIN problem p
+    ON p.id = rd.problem_id
+
+WHERE
+    e.is_public = TRUE
+    OR EXISTS (
+        SELECT 1
+        FROM user_experiment ue
+        WHERE ue.experiment_id = e.id
+          AND ue.user_id = $1
+    )
+
+GROUP BY p.id
+ORDER BY
+    CASE WHEN $2::TEXT = 'Name' THEN p.name END ASC,
+    CASE WHEN $2::TEXT = 'Top' THEN COUNT(DISTINCT er.run_id) END DESC,
+    p.id ASC
+`
+
+type GetVisibleProblemsforUserParams struct {
+	UserID uuid.UUID
+	SortBy string
+}
+
+type GetVisibleProblemsforUserRow struct {
+	ID       uuid.UUID
+	Name     string
+	RunCount int32
+}
+
+func (q *Queries) GetVisibleProblemsforUser(ctx context.Context, arg GetVisibleProblemsforUserParams) ([]GetVisibleProblemsforUserRow, error) {
+	rows, err := q.db.QueryContext(ctx, getVisibleProblemsforUser, arg.UserID, arg.SortBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetVisibleProblemsforUserRow
+	for rows.Next() {
+		var i GetVisibleProblemsforUserRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.RunCount); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

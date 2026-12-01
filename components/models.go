@@ -2,6 +2,7 @@ package components
 
 import (
 	"XAI-liacs/BLADE_db/internal/database"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -268,10 +269,14 @@ func SortJSON(data []byte) ([]byte, error) {
 		return nil, err
 	}
 
-	sorted, err := json.MarshalIndent(value, "", "    ")
-	if err != nil {
+	var buf bytes.Buffer
+	encoder := json.NewEncoder(&buf)
+	encoder.SetIndent("", "    ")
+	encoder.SetEscapeHTML(false)
+
+	if err := encoder.Encode(value); err != nil {
 		return nil, err
 	}
 
-	return sorted, nil
+	return bytes.TrimSpace(buf.Bytes()), nil
 }

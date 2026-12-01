@@ -503,6 +503,49 @@ func (app *App) HandleHtmlMethodInfo(w http.ResponseWriter, r *http.Request) {
 	method_info_presentation.Render(r.Context(), w)
 }
 
+// Problem Handlers.
+func (app *App) HandleHtmlProblemCell(w http.ResponseWriter, r *http.Request) {
+	user, err := app.authenticate(r, "html")
+	empty_view := components.EmptyRightPanel("No relevant Methods found...")
+	if err != nil {
+		http.Error(w, "Unable to authorise user: "+err.Error(), http.StatusUnauthorized)
+		return
+	}
+
+	sort := r.URL.Query().Get("sort")
+	sort = strings.ToLower(sort)
+
+	problems, err := app.State.DB.GetVisibleProblemsforUser(r.Context(), database.GetVisibleProblemsforUserParams{
+		UserID: user.ID,
+		SortBy: sort,
+	})
+	if err != nil {
+		empty_view = components.EmptyRightPanel("Error occured: " + err.Error())
+		log.Println("Got error rendering Method Cells: " + err.Error())
+		empty_view.Render(r.Context(), w)
+		return
+	}
+	if len(problems) == 0 {
+		empty_view.Render(r.Context(), w)
+	}
+	llm_cells := components.ProblemList(problems)
+	llm_cells.Render(r.Context(), w)
+}
+
+func (app *App) HandleHtmlProblemInfo(w http.ResponseWriter, r *http.Request) {
+	fmt.Println("\t " + r.URL.String())
+	id, err := uuid.Parse(r.URL.Query().Get("problem"))
+	problem_info, err := app.State.DB.GetProblemInfo(r.Context(), id)
+	if err != nil {
+		empty_view := components.EmptyRightPanel("Unable to fetch data for problem " + id.String() + "...")
+		empty_view.Render(r.Context(), w)
+		http.Error(w, "Unable to fetch data: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	method_info_presentation := components.ProblemDataPresentation(problem_info)
+	method_info_presentation.Render(r.Context(), w)
+}
+
 // Dashboard Handlers.
 func (app *App) HandleHtmlDashboard(w http.ResponseWriter, r *http.Request) {
 	user, err := app.authenticate(r, "html")

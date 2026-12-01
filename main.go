@@ -51,6 +51,8 @@ func main() {
 	mux.HandleFunc("/html/method_info", app.HandleHtmlMethodInfo)
 	mux.HandleFunc("/html/lineage_plot", app.HandleHtmlLineagePlot)
 	mux.HandleFunc("/html/contributors", app.HandleHtmlContributors)
+	mux.HandleFunc("/html/problems", app.HandleHtmlProblemCell)
+	mux.HandleFunc("/html/problem_info", app.HandleHtmlProblemInfo)
 	mux.HandleFunc("/html/llms_for_method", app.HandleHtmlLLMsForMethod)
 	mux.HandleFunc("/html/toggle_visibility", app.HandleHtmlVisibilityToggle)
 	mux.HandleFunc("/html/toggle_default_visibility", app.HandleHtmlDefaultUserVisibility)

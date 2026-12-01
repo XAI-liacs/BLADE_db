@@ -1,0 +1,35 @@
+package components
+import "XAI-liacs/BLADE_db/internal/database"
+
+templ ProblemCell(problem database.GetVisibleProblemsforUserRow) {
+	<div class="compact-cell neumporphic-btn"
+		hx-get={ "/html/problem_info?problem=" + problem.ID.String() }
+            hx-target="#right-panel"
+            hx-swap="innerHTML"
+            hx-on:click="
+                document.querySelectorAll('.compact-cell').forEach(el => el.classList.remove('active'));
+                this.closest('.compact-cell').classList.add('active');
+            "
+			onClick="SwitchView()">
+	    <div class="cell-info">
+	        <span class="material-symbols-outlined">help_outline</span>
+	        <span class="cell-title">
+	            <span>{problem.Name}</span>
+	            <span class="sub-title">
+				if problem.RunCount > 1 {
+					Used {problem.RunCount} times.
+				} else {
+					Used {problem.RunCount} time.
+				}
+				</span>
+	        </span>
+	    </div>
+	    <span class="material-symbols-outlined">chevron_right</span>
+	</div>
+}
+
+templ ProblemList(problem_data []database.GetVisibleProblemsforUserRow) {
+	for _, problem_datum := range problem_data {
+		@ProblemCell(problem_datum)
+	}
+}

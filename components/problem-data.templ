@@ -1,0 +1,71 @@
+package components
+
+import (
+	"strings"
+	"XAI-liacs/BLADE_db/internal/database"
+)
+
+templ ProblemInfo(problem database.GetProblemInfoRow) {
+	{{
+		optimisation_symbol := "north"
+		if problem.Minimisation == true {
+			optimisation_symbol = "south"
+		}
+		problem_config, err := SortJSON(problem.Config.RawMessage)
+		if err != nil {
+			problem_config = make([]byte, 0)
+		}
+	}}
+
+	<div class="neumorphic-card" id={problem.ID.String()}>
+        <div class="title">
+            <div class="name-description">
+                <span class="sub-title">{strings.Join(problem.Tags, ", ")}</span>
+                <span style="display: flex; flex-direction: row; align-content: center; gap: 5px;">
+                    <span class="material-symbols-outlined">help_outline</span>
+                    {problem.Name}
+                </span>
+            </div>
+            <span class="material-symbols-outlined">
+            	{optimisation_symbol}
+            </span>
+        </div>
+        <div class="keyValuePair neumorphic-inner">
+        	<div class="key">Prompt</div>
+        	<div class="value"><pre>{problem.Prompt}</pre></div>
+        </div>
+        <div class="keyValuePair neumorphic-inner">
+        	<div class="key">Evaluator</div>
+         	<pre class="value">
+           		<code class="language-python">{problem.Evaluator}</code>
+            </pre>
+       	</div>
+        <div class="keyValuePair neumorphic-inner">
+        	<div class="key">Evaluator</div>
+			if err != nil{
+				<span></span>
+			} else {
+	           	<pre class="value">
+		            <code class="language-JSON">
+						{string(problem_config)}
+		            </code>
+	            </pre>
+			}
+        </div>
+    </div>
+}
+
+templ ProblemDataPresentation(problem database.GetProblemInfoRow) {
+	<div class="llm-data">
+        <div class="content-header neumorphic-outer">
+            <button class="neumorphic-btn back-btn" onclick="SwitchView()">
+                <span class="material-symbols-outlined">arrow_back</span>
+            </button>
+            <span>
+                {problem.Name + " details"}
+            </span>
+            <span></span>
+        </div>
+        @ProblemInfo(problem)
+    </div>
+}

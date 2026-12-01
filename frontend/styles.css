@@ -881,7 +881,10 @@ pre[class*="language-"],
 code[class*="language-"] {
     background: transparent !important;
     text-shadow: none !important;
-    box-shadow: none !important;
+}
+
+.token.operator {
+    background: transparent !important;
 }
 
 .keyValuePairHead > pre {

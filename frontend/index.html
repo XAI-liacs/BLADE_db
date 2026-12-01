@@ -9,6 +9,7 @@
 
         <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.30.0/prism.min.js"></script>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.30.0/components/prism-python.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.30.0/components/prism-json.min.js"></script>
         <script src="https://cdn.plot.ly/plotly-4.1.1.min.js" charset="utf-8"></script>
         <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js" integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg" crossorigin="anonymous"></script>
         <title>BLADE DB</title>
@@ -80,6 +81,7 @@
                                             <div class="neumorphic-tab-container__control neumorphic-tab-container__control_active" data-target="experiments">Experiments</div>
                                             <div class="neumorphic-tab-container__control" data-target="llms">LLMs</div>
                                             <div class="neumorphic-tab-container__control" data-target="methods">Methods</div>
+                                            <div class="neumorphic-tab-container__control" data-target="problems">Problems</div>
                                         </div>
 
                                     <div class="neumorphic-tab-container neumorphic-inner p-4" id="category">
@@ -182,6 +184,37 @@
                                                     hx-swap="innerHTML"
                                                     hx-on::before-request="
                                                         document.getElementById('left-panel-title').textContent = 'Methods';
+                                                        document.getElementById('left-panel-subtitle').textContent =
+                                                            Array.from(new FormData(this.closest('form')).entries())
+                                                                .map(([key, value]) => value)
+                                                                .filter(value => value !== '')
+                                                                .join(' • ');
+                                                        document.getElementById('category-popup').classList.toggle('show');
+                                                    "
+                                                >
+                                                    <span class="material-symbols-outlined">arrow_circle_right</span>
+                                                </button>
+                                            </form>
+                                        </div>
+                                        <div class="neumorphic-tab-container__tab" id="problems">
+                                            <form action="/html/problems" class="filters">
+                                                <div class="filter-group">
+                                                    <label for="sort" class="neumorphic-label">Sort By:</label>
+                                                    <select name="sort" class="neumorphic-input" id="sort">
+                                                        <option value="Name">Name</option>
+                                                        <option value="Top">Top</option>
+                                                    </select>
+                                                </div>
+
+                                                <button
+                                                    type="submit"
+                                                    class="neumorphic-btn"
+                                                    hx-get="/html/problems"
+                                                    hx-include="closest form"
+                                                    hx-target="#left-content"
+                                                    hx-swap="innerHTML"
+                                                    hx-on::before-request="
+                                                        document.getElementById('left-panel-title').textContent = 'Problems';
                                                         document.getElementById('left-panel-subtitle').textContent =
                                                             Array.from(new FormData(this.closest('form')).entries())
                                                                 .map(([key, value]) => value)
