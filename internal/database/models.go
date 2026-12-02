@@ -99,6 +99,7 @@ type RunSolution struct {
 type Solution struct {
 	ID          uuid.UUID
 	Name        sql.NullString
+	Feedback    sql.NullString
 	Description sql.NullString
 	Generation  sql.NullInt32
 	Code        sql.NullString

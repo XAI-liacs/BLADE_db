@@ -14,7 +14,7 @@ import (
 )
 
 const createSolution = `-- name: CreateSolution :one
-INSERT INTO solution (id, name, description, generation, code, metadata, fitness)
+INSERT INTO solution (id, name, description, generation, code, metadata, feedback, fitness)
 VALUES (
     $1,
     $2,
@@ -22,7 +22,8 @@ VALUES (
     $4,
     $5,
     $6,
-    $7
+    $7,
+    $8
 ) RETURNING id
 `
 
@@ -33,6 +34,7 @@ type CreateSolutionParams struct {
 	Generation  sql.NullInt32
 	Code        sql.NullString
 	Metadata    pqtype.NullRawMessage
+	Feedback    sql.NullString
 	Fitness     pqtype.NullRawMessage
 }
 
@@ -44,6 +46,7 @@ func (q *Queries) CreateSolution(ctx context.Context, arg CreateSolutionParams) 
 		arg.Generation,
 		arg.Code,
 		arg.Metadata,
+		arg.Feedback,
 		arg.Fitness,
 	)
 	var id uuid.UUID
@@ -52,7 +55,7 @@ func (q *Queries) CreateSolution(ctx context.Context, arg CreateSolutionParams) 
 }
 
 const getSolutions = `-- name: GetSolutions :many
-SELECT id, name, description, generation, code, metadata, fitness FROM solution
+SELECT id, name, feedback, description, generation, code, metadata, fitness FROM solution
 `
 
 func (q *Queries) GetSolutions(ctx context.Context) ([]Solution, error) {
@@ -67,6 +70,7 @@ func (q *Queries) GetSolutions(ctx context.Context) ([]Solution, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.Feedback,
 			&i.Description,
 			&i.Generation,
 			&i.Code,

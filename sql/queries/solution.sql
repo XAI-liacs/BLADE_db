@@ -1,5 +1,5 @@
 -- name: CreateSolution :one
-INSERT INTO solution (id, name, description, generation, code, metadata, fitness)
+INSERT INTO solution (id, name, description, generation, code, metadata, feedback, fitness)
 VALUES (
     $1,
     $2,
@@ -7,7 +7,8 @@ VALUES (
     $4,
     $5,
     $6,
-    $7
+    $7,
+    $8
 ) RETURNING id;
 
 -- name: GetSolutions :many

@@ -168,6 +168,7 @@ func ImportSolution(path_descriptor FileDetails, run_id uuid.UUID, state *config
 			Generation:  sql.NullInt32{Int32: int32(OptionalUnwrap(solution.Generation)), Valid: solution.Generation != nil},
 			Code:        sql.NullString{String: solution.Code, Valid: true},
 			Metadata:    pqtype.NullRawMessage{RawMessage: metadata, Valid: len(metadata) > 2},
+			Feedback:    sql.NullString{String: solution.Feedback, Valid: len(solution.Feedback) > 0},
 			Fitness:     pqtype.NullRawMessage{RawMessage: fitness_raw_data, Valid: len(fitness_raw_data) > 2},
 		})
 		if err != nil {

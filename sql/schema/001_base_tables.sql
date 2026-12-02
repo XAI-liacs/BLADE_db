@@ -33,6 +33,7 @@ CREATE TABLE problem (
 CREATE TABLE solution(
     id UUID PRIMARY KEY,
     name TEXT,
+    feedback TEXT,
     description TEXT,
     generation INT,
     code TEXT,

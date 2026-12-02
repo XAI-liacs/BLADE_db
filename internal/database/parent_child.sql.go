@@ -30,7 +30,7 @@ func (q *Queries) CreateParentChild(ctx context.Context, arg CreateParentChildPa
 }
 
 const getChildrenofSolution = `-- name: GetChildrenofSolution :many
-SELECT solution.id, solution.name, solution.description, solution.generation, solution.code, solution.metadata, solution.fitness
+SELECT solution.id, solution.name, solution.feedback, solution.description, solution.generation, solution.code, solution.metadata, solution.fitness
 FROM solution_parent_child pc
 JOIN solution
     ON solution.id = pc.child_id
@@ -49,6 +49,7 @@ func (q *Queries) GetChildrenofSolution(ctx context.Context, parentID uuid.UUID)
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.Feedback,
 			&i.Description,
 			&i.Generation,
 			&i.Code,
@@ -69,7 +70,7 @@ func (q *Queries) GetChildrenofSolution(ctx context.Context, parentID uuid.UUID)
 }
 
 const getParentsofSolution = `-- name: GetParentsofSolution :many
-SELECT solution.id, solution.name, solution.description, solution.generation, solution.code, solution.metadata, solution.fitness
+SELECT solution.id, solution.name, solution.feedback, solution.description, solution.generation, solution.code, solution.metadata, solution.fitness
 FROM solution_parent_child pc
 JOIN solution
     ON solution.id = pc.parent_id
@@ -88,6 +89,7 @@ func (q *Queries) GetParentsofSolution(ctx context.Context, childID uuid.UUID) (
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.Feedback,
 			&i.Description,
 			&i.Generation,
 			&i.Code,

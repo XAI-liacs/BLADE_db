@@ -11,6 +11,10 @@ templ Solution(solution database.GetSolutionsForRunRow) {
 		for _, parent := range solution.Parents {
 			parents = append(parents, parent.String())
 		}
+		feedback := ""
+		if solution.Feedback.Valid {
+			feedback = solution.Feedback.String
+		}
 	}}
 	<div class="neumorphic-outer solution" id={solution.ID.String()}>
         <div class="title">
@@ -56,6 +60,12 @@ templ Solution(solution database.GetSolutionsForRunRow) {
                 ...
             }
             </code></pre>
+        </div>
+        <div class="keyValuePair neumorphic-inner">
+            <div class="key">Feedback</div>
+            <div class="value">
+            	{feedback}
+            </div>
         </div>
         <div class="keyValuePair neumorphic-inner">
             <div class="key">Metadata</div>

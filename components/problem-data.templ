@@ -32,7 +32,9 @@ templ ProblemInfo(problem database.GetProblemInfoRow) {
         </div>
         <div class="keyValuePair neumorphic-inner">
         	<div class="key">Prompt</div>
-        	<div class="value"><pre>{problem.Prompt}</pre></div>
+      		<pre class="value">
+     			<code class="language-md">{problem.Prompt}</code>
+      		</pre>
         </div>
         <div class="keyValuePair neumorphic-inner">
         	<div class="key">Evaluator</div>
@@ -41,7 +43,7 @@ templ ProblemInfo(problem database.GetProblemInfoRow) {
             </pre>
        	</div>
         <div class="keyValuePair neumorphic-inner">
-        	<div class="key">Evaluator</div>
+        	<div class="key">Config</div>
 			if err != nil{
 				<span></span>
 			} else {

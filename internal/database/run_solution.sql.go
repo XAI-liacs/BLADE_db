@@ -33,7 +33,7 @@ func (q *Queries) CreateRunSolution(ctx context.Context, arg CreateRunSolutionPa
 }
 
 const getSolutionsForRun = `-- name: GetSolutionsForRun :many
-SELECT s.id, s.name, s.description, s.generation, s.code, s.metadata, s.fitness,
+SELECT s.id, s.name, s.feedback, s.description, s.generation, s.code, s.metadata, s.fitness,
    COALESCE(
     ARRAY(
         SELECT sp.parent_id
@@ -51,6 +51,7 @@ WHERE rs.run_id = $1
 type GetSolutionsForRunRow struct {
 	ID          uuid.UUID
 	Name        sql.NullString
+	Feedback    sql.NullString
 	Description sql.NullString
 	Generation  sql.NullInt32
 	Code        sql.NullString
@@ -71,6 +72,7 @@ func (q *Queries) GetSolutionsForRun(ctx context.Context, runID uuid.UUID) ([]Ge
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.Feedback,
 			&i.Description,
 			&i.Generation,
 			&i.Code,

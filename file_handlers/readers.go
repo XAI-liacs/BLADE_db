@@ -322,6 +322,7 @@ type SolutionLog struct {
 	Description string         `json:"description"`
 	Code        string         `json:"code"`
 	ParentIDs   []uuid.UUID    `json:"parent_ids"`
+	Feedback    string         `json:"feedback"`
 	Generation  *int           `json:"generation,omitempty"`
 	Metadata    map[string]any `json:"metadata,omitempty"`
 }

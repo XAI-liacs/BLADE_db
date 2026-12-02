@@ -254,6 +254,26 @@ body {
   transition: all .25s ease;
 }
 
+.neumorphic-checkbox.htmx-request::after {
+    content: "";
+    border-radius: inherit;
+    border: 1px solid #a3aab9;
+    animation: neumorphic-ping 1s ease-out infinite;
+    pointer-events: none;
+}
+
+@keyframes neumorphic-ping {
+    0% {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: 0.8;
+    }
+
+    100% {
+        transform: translate(-50%, -50%) scale(1.5);
+        opacity: 0;
+    }
+}
+
 .neumorphic-checkbox_active {
   box-shadow: 7px 7px 15px rgba(55, 84, 170, .15),
   -7px -7px 20px rgba(255, 255, 255, 1),
@@ -378,14 +398,17 @@ body {
 }
 
 .neumorphic-tab-container__controls {
-  display: flex;
-  border: 4px solid var(--back-color);
-  width: min-content;
-  white-space: nowrap;
-  background-color: var(--back-color);
-  border-radius: 15px;
-  margin-bottom: 15px;
-  align-self: center;
+    display: flex;
+    border: 4px solid var(--back-color);
+    width: max-content;
+    max-width: 100%;
+    white-space: nowrap;
+    background-color: var(--back-color);
+    border-radius: 15px;
+    margin-bottom: 15px;
+    align-self: center;
+    /*overflow-x: auto;*/
+    /*overflow-y: hidden;*/
 }
 
 .neumorphic-tab-container__control {
@@ -520,6 +543,15 @@ body {
         display: block;
     }
 
+    .dashboard {
+        margin-inline: 0px;
+        margin-bottom: 30px;
+    }
+
+    .solution > .title {
+        flex-direction: column;
+        align-items: left;
+    }
 }
 
 .navigation_view.leaf {
@@ -900,6 +932,55 @@ code[class*="language-"] {
     display: none;
 }
 
+.experiment-details.htmx-request {
+    --color-1: rgba(38, 50, 56, 0.4);
+    --color-2: #ddd;
+    --size: 2px;
+    padding: 10px;
+    height: calc(110 * var(--size));
+    display: flex;
+    background-image:
+    linear-gradient(100deg, transparent, var(--color-1) 50%, transparent 80%),
+    linear-gradient(var(--color-2) calc(16 * var(--size)), transparent 0),
+    linear-gradient(var(--color-2) calc(16 * var(--size)), transparent 0),
+    linear-gradient(var(--color-2) calc(16 * var(--size)), transparent 0),
+    linear-gradient(var(--color-2) calc(16 * var(--size)), transparent 0);
+    background-repeat: no-repeat;
+    background-size:
+    calc(75 * var(--size)) calc(110 * var(--size)),
+    calc(280 * var(--size)) calc(16 * var(--size)),
+    calc(240 * var(--size)) calc(16 * var(--size)),
+    calc(280 * var(--size)) calc(16 * var(--size)),
+    calc(180 * var(--size)) calc(16 * var(--size));
+    background-position:
+    -50% 0,
+    0 0,
+    0 calc(30 * var(--size)),
+    0 calc(60 * var(--size)),
+    0 calc(90 * var(--size));
+    box-sizing: border-box;
+    animation: animloader 1.2s linear infinite;
+
+}
+@keyframes animloader {
+    0% {
+    background-position:
+        0% 0,
+        0 0,
+        0 calc(30 * var(--size)),
+        0 calc(60 * var(--size)),
+        0 calc(90 * var(--size));
+    }
+    100% {
+    background-position:
+        120% 0,
+        0 0,
+        0 calc(30 * var(--size)),
+        0 calc(60 * var(--size)),
+        0 calc(90 * var(--size));
+    }
+}
+
 /* Show the details when the experiment is expanded */
 .experiment-cell.active .experiment-details {
     display: flex;
@@ -1081,7 +1162,7 @@ body.modal-open {
     align-items: center;
     justify-content: left;
     gap: 10px;
-    min-width: 400px;
+    min-width: 50vw;
 }
 
 
