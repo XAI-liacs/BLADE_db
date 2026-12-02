@@ -443,13 +443,24 @@ body {
   display: block;
 }
 
+.parent {
+    display: flex;
+    height: 100dvh;
+    width: 100vw;
+    padding-top: 90px;
+    padding-bottom: 20px;
+    box-sizing: border-box;
+}
+
 .content {
-  height: calc(100vh - 100px);
-  box-sizing: border-box;
-  margin-top: 90px;
-  margin-inline: 40px;
-  container-type: inline-size;
-  gap: 10px;
+    position: sticky;
+    top: 90px;
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    margin-inline: 20px;
+    box-sizing: border-box;
+    container-type: inline-size;
 }
 /*
 .breadcrumb {
@@ -462,27 +473,29 @@ body {
 
 
 .inner_content {
-  min-height: 95%;
+  height: 96%;
   margin: 15px;
   flex-direction: row;
-  /* box-sizing: border-box; */
   padding: 10px;
   display: flex;
+  align-self: center;
+  justify-self: center;
 }
 
 .navigation_view {
-  flex: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
+    flex: 0 1 25%;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
 
-  padding: 10px;
-  min-width: 25%;
-  box-sizing: border-box;
+    padding: 10px;
+    box-sizing: border-box;
 
-  height: calc(100vh - 150px);
-  /* height: 100%; */
-  overflow-y: auto;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+
+    overflow-y: auto;
 }
 
 .navigation_view .header {
@@ -529,8 +542,6 @@ body {
         display: none;
         flex-direction: column;
         flex: 1;
-        height: calc(100vh - 150px);
-        min-width: 100%;
         row-gap: 10px;
         overflow-y: auto;
     }
@@ -1050,7 +1061,7 @@ code[class*="language-"] {
   border-radius: 6px;
   padding: 12px;
   position: absolute;
-  z-index: 1;
+  z-index: 1000;
   top: 150%;
   right: 15px;
   margin-top: 10px;
