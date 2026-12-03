@@ -5,6 +5,7 @@ templ LLMCell(llm database.GetAllLLMsRow) {
 	<div class="compact-cell neumporphic-btn"
 		hx-get={ "/html/llm_info?model=" + llm.Model }
             hx-target="#right-panel"
+            hx-indicator="#right-panel"
             hx-swap="innerHTML"
             hx-on:click="
                 document.querySelectorAll('.compact-cell').forEach(el => el.classList.remove('active'));

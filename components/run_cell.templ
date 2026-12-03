@@ -32,6 +32,7 @@ templ RunCells(runs []database.Run, forExperiment uuid.UUID, showVisibilityToggl
             class="run-cell neumorphic-btn"
             hx-get={ "/html/run_data?run_id=" + run.ID.String() }
             hx-target="#right-panel"
+            hx-indicator="#right-panel"
             hx-swap="innerHTML"
 			onClick="SwitchView()"
         >

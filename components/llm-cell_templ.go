@@ -44,14 +44,14 @@ func LLMCell(llm database.GetAllLLMsRow) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" hx-target=\"#right-panel\" hx-swap=\"innerHTML\" hx-on:click=\"\n                document.querySelectorAll('.compact-cell').forEach(el => el.classList.remove('active'));\n                this.closest('.compact-cell').classList.add('active');\n            \" onClick=\"SwitchView()\"><div class=\"cell-info\"><span class=\"material-symbols-outlined\">neurology</span> <span class=\"cell-title\"><span class=\"sub-title\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" hx-target=\"#right-panel\" hx-indicator=\"#right-panel\" hx-swap=\"innerHTML\" hx-on:click=\"\n                document.querySelectorAll('.compact-cell').forEach(el => el.classList.remove('active'));\n                this.closest('.compact-cell').classList.add('active');\n            \" onClick=\"SwitchView()\"><div class=\"cell-info\"><span class=\"material-symbols-outlined\">neurology</span> <span class=\"cell-title\"><span class=\"sub-title\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var3 string
 		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(llm.Type)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `components/llm-cell.templ`, Line: 17, Col: 46}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `components/llm-cell.templ`, Line: 18, Col: 46}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 		if templ_7745c5c3_Err != nil {
@@ -64,7 +64,7 @@ func LLMCell(llm database.GetAllLLMsRow) templ.Component {
 		var templ_7745c5c3_Var4 string
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(llm.Model)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `components/llm-cell.templ`, Line: 18, Col: 29}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `components/llm-cell.templ`, Line: 19, Col: 29}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 		if templ_7745c5c3_Err != nil {
