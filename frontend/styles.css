@@ -995,18 +995,18 @@ code[class*="language-"] {
 }
 
 /* Loading state */
-#right-panel.htmx-request {
+#right-panel.htmx-request, .left-content.htmx-request {
     overflow: hidden;
     border-radius: 30px;
 }
 
 /* Hide existing content */
-#right-panel.htmx-request > * {
+#right-panel.htmx-request > *, .left-content.htmx-request > * {
     visibility: hidden !important;
 }
 
 /* Skeleton overlay */
-#right-panel.htmx-request::after {
+#right-panel.htmx-request::after, .left-content.htmx-request::after {
     content: "";
     position: absolute;
     inset: 0;
