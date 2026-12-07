@@ -9,8 +9,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -529,18 +531,31 @@ func ImportExperiment(for_path string, state *config.State, ctx context.Context,
  * - `errs: []error` Errors encountered during import of the experiments, [], if success.
  */
 func ImportAllExperimentUnder(directory string, state *config.State, ctx context.Context, for_user database.User) (errs []error) {
-	path_regex := filepath.Join(directory, "*/progress.json")
-	projects, err := filepath.Glob(path_regex)
+	var projects []string
+
+	err := filepath.WalkDir(directory, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+
+		if !d.IsDir() && d.Name() == "progress.json" {
+			projects = append(projects, path)
+		}
+
+		return nil
+	})
+
 	if err != nil {
 		return []error{err}
 	}
-
+	fmt.Println("Found experiments...." + strings.Join(projects, ", \n"))
 	errs = make([]error, 0)
 	// Start updating table with the experiment files.
 	defer state.TX.Rollback()
 
 	for _, project := range projects {
 		path := filepath.Dir(project)
+		fmt.Println("Importing " + path + "....")
 		if err = ImportExperiment(path, state, ctx, for_user); err != nil {
 			errs = append(errs, err)
 		} else {

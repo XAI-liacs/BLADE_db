@@ -42,8 +42,12 @@ WHERE
 
 GROUP BY p.id
 ORDER BY
-    CASE WHEN sqlc.arg(sort_by)::TEXT = 'Name' THEN p.name END ASC,
-    CASE WHEN sqlc.arg(sort_by)::TEXT = 'Top' THEN COUNT(DISTINCT er.run_id) END DESC,
+    CASE
+        WHEN sqlc.arg(sort_by)::TEXT = 'Name'
+        THEN p.name END ASC,
+    CASE
+        WHEN sqlc.arg(sort_by)::TEXT = 'Top'
+        THEN COUNT(DISTINCT er.run_id) END DESC,
     p.id ASC;
 ;
 

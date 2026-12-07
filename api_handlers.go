@@ -87,6 +87,7 @@ func (app *App) submitHandler(w http.ResponseWriter, r *http.Request) {
 			builder.WriteString("\n")
 		}
 		http.Error(w, "Failed to save to db: \n"+builder.String(), http.StatusInternalServerError)
+		fmt.Println("Error Importing Experiments by " + user.Name + " :" + builder.String())
 		return
 	} else {
 		// Clean up directory on success, let the directory be, if failure.

@@ -35,6 +35,7 @@ FROM experiment_run er
 JOIN run
     ON run.id = er.run_id
 WHERE er.experiment_id = $1
+ORDER BY run.name
 `
 
 func (q *Queries) GetRunsForExperiment(ctx context.Context, experimentID uuid.UUID) ([]Run, error) {

@@ -401,7 +401,6 @@ func (app *App) HandleHtmlLLMCell(w http.ResponseWriter, r *http.Request) {
 	filter = strings.ToLower(filter)
 
 	sort := r.URL.Query().Get("sort")
-	sort = strings.ToLower(sort)
 
 	llms := make([]database.GetAllLLMsRow, 0)
 	local_llms := make([]database.GetLocalLLMsRow, 0)
@@ -513,7 +512,6 @@ func (app *App) HandleHtmlProblemCell(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sort := r.URL.Query().Get("sort")
-	sort = strings.ToLower(sort)
 
 	problems, err := app.State.DB.GetVisibleProblemsforUser(r.Context(), database.GetVisibleProblemsforUserParams{
 		UserID: user.ID,

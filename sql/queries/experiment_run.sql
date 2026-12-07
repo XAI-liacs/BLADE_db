@@ -10,4 +10,5 @@ SELECT  run.*
 FROM experiment_run er
 JOIN run
     ON run.id = er.run_id
-WHERE er.experiment_id = $1;
+WHERE er.experiment_id = $1
+ORDER BY run.name;

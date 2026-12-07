@@ -164,8 +164,12 @@ WHERE
 
 GROUP BY p.id
 ORDER BY
-    CASE WHEN $2::TEXT = 'Name' THEN p.name END ASC,
-    CASE WHEN $2::TEXT = 'Top' THEN COUNT(DISTINCT er.run_id) END DESC,
+    CASE
+        WHEN $2::TEXT = 'Name'
+        THEN p.name END ASC,
+    CASE
+        WHEN $2::TEXT = 'Top'
+        THEN COUNT(DISTINCT er.run_id) END DESC,
     p.id ASC
 `
 

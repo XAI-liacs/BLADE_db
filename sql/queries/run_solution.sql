@@ -18,4 +18,5 @@ SELECT s.*,
 FROM run_solution rs
 JOIN solution s
     ON s.id = rs.solution_id
-WHERE rs.run_id = $1;
+WHERE rs.run_id = $1
+ORDER BY s.generation, s.id;
