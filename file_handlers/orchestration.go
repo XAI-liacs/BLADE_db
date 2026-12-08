@@ -20,6 +20,23 @@ import (
 )
 
 /*
+ * Implementing per experiment importation.
+ * Each experiment that is properly implemented, is imported in db, others are rolled back.
+ */
+func ForkState(state *config.State, ctx context.Context) (*config.State, error) {
+	tx, err := state.DB_pointer.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	fork := *state
+	fork.TX = tx
+	fork.DB = state.DB.WithTx(tx)
+
+	return &fork, nil
+}
+
+/*
  * ID mapping struct is used to map the real id with that of db_id.
  * The database in tables message, problem, method, tag & llm will return ID for the already available rows,
  * that are exact copy of the one being inserted.
@@ -530,7 +547,13 @@ func ImportExperiment(for_path string, state *config.State, ctx context.Context,
  * ## Returns:
  * - `errs: []error` Errors encountered during import of the experiments, [], if success.
  */
-func ImportAllExperimentUnder(directory string, state *config.State, ctx context.Context, for_user database.User) (errs []error) {
+func ImportAllExperimentUnder(
+	directory string,
+	state *config.State,
+	ctx context.Context,
+	for_user database.User,
+) (errs []error) {
+
 	var projects []string
 
 	err := filepath.WalkDir(directory, func(path string, d fs.DirEntry, err error) error {
@@ -548,37 +571,78 @@ func ImportAllExperimentUnder(directory string, state *config.State, ctx context
 	if err != nil {
 		return []error{err}
 	}
-	fmt.Println("Found experiments...." + strings.Join(projects, ", \n"))
-	errs = make([]error, 0)
-	// Start updating table with the experiment files.
-	defer state.TX.Rollback()
 
+	fmt.Println("Found experiments...." + strings.Join(projects, ", \n"))
+
+	var successful []string
+	errs = make([]error, 0)
+
+	// Each experiment gets its own transaction.
 	for _, project := range projects {
 		path := filepath.Dir(project)
+
 		fmt.Println("Importing " + path + "....")
-		if err = ImportExperiment(path, state, ctx, for_user); err != nil {
-			errs = append(errs, err)
-		} else {
-			_ = state.DB.CreateLog(ctx, database.CreateLogParams{
-				ID:          uuid.New(),
-				Type:        "Experiment import success",
-				Message:     fmt.Sprintf("Imported experiment from %s", project),
-				DatabaseKey: state.DB_Path,
-				CreatedAt:   time.Now(),
-			})
+
+		fork, err := ForkState(state, ctx)
+		if err != nil {
+			errs = append(errs, fmt.Errorf(
+				"unable to create transaction for %s: %w",
+				path, err,
+			))
+			continue
+		}
+
+		// Import using the forked state.
+		if err := ImportExperiment(path, fork, ctx, for_user); err != nil {
+			errs = append(errs, fmt.Errorf(
+				"import failed for %s: %w",
+				path, err,
+			))
+			continue
+		}
+
+		successful = append(successful, project)
+	}
+
+	// Create a separate transaction for logging.
+	logState, err := ForkState(state, ctx)
+	if err != nil {
+		return append(errs, fmt.Errorf(
+			"unable to create logging transaction: %w", err,
+		))
+	}
+
+	// Log successful imports.
+	for _, project := range successful {
+		if err := logState.DB.CreateLog(ctx, database.CreateLogParams{
+			ID:          uuid.New(),
+			Type:        "Experiment import success",
+			Message:     fmt.Sprintf("Imported experiment from %s", project),
+			DatabaseKey: state.DB_Path,
+			CreatedAt:   time.Now(),
+		}); err != nil {
+			errs = append(errs, fmt.Errorf("unable to log successful import: %w", err))
 		}
 	}
 
-	for _, err := range errs {
-		// Log the errors in log transaction.
-		_ = state.DB.CreateLog(ctx, database.CreateLogParams{
+	// Log failed imports.
+	for _, importErr := range errs {
+		if err := logState.DB.CreateLog(ctx, database.CreateLogParams{
 			ID:          uuid.New(),
 			Type:        "Experiment import error",
-			Message:     err.Error(),
+			Message:     importErr.Error(),
 			DatabaseKey: state.DB_Path,
 			CreatedAt:   time.Now(),
-		})
+		}); err != nil {
+			errs = append(errs, fmt.Errorf("unable to log import error: %w", err))
+		}
 	}
-	_ = state.TX.Commit()
+
+	if err := logState.TX.Commit(); err != nil {
+		errs = append(errs, fmt.Errorf(
+			"unable to commit logging transaction: %w", err,
+		))
+	}
+
 	return errs
 }

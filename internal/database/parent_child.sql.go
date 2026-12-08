@@ -16,7 +16,7 @@ INSERT INTO solution_parent_child (parent_id, child_id)
 VALUES (
     $1,
     $2
-)
+) ON CONFLICT ON CONSTRAINT parent_child DO NOTHING
 `
 
 type CreateParentChildParams struct {

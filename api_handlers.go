@@ -72,12 +72,12 @@ func (app *App) submitHandler(w http.ResponseWriter, r *http.Request) {
 
 	unzip(path, unzipped_path)
 
-	transactional_state, err := app.State.GetTransactionalState(r.Context())
-	if err != nil {
-		http.Error(w, "Failed to create transactional db connection, Error: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-	errs := filehandlers.ImportAllExperimentUnder(unzipped_path, transactional_state, r.Context(), user)
+	// transactional_state, err := app.State.GetTransactionalState(r.Context())
+	// if err != nil {
+	// 	http.Error(w, "Failed to create transactional db connection, Error: "+err.Error(), http.StatusInternalServerError)
+	// 	return
+	// }
+	errs := filehandlers.ImportAllExperimentUnder(unzipped_path, app.State, r.Context(), user)
 	if len(errs) != 0 {
 		var builder strings.Builder
 

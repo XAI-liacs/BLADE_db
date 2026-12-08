@@ -30,6 +30,10 @@ type CustomTime struct {
 
 func (t *CustomTime) UnmarshalJSON(data []byte) error {
 	s := strings.Trim(string(data), `"`)
+	if s == "null" {
+		t.Time = time.Now()
+		return nil
+	}
 	layouts := []string{
 		"2006-01-02T15:04:05.999999",
 		"2006-01-02 15:04:05.999999",
@@ -65,6 +69,7 @@ func deserialiseFile(filePath string, data any) error {
 		elemType := slice.Type().Elem()
 
 		scanner := bufio.NewScanner(file)
+		scanner.Buffer(make([]byte, 1024*1024), 50*1024*1024)
 
 		for scanner.Scan() {
 			elem := reflect.New(elemType)
@@ -376,7 +381,7 @@ type Run struct {
 type Progress struct {
 	ID        uuid.UUID  `json:"id"`
 	StartDate CustomTime `json:"start_time"`
-	EndDate   CustomTime `json:"end_time"`
+	EndDate   CustomTime `json:"end_time,omitempty"`
 	Current   int        `json:"current"`
 	Total     int        `json:"total"`
 	Runs      []Run      `json:"runs"`
