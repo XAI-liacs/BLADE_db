@@ -19,7 +19,7 @@ func main() {
 		State: &state,
 	}
 
-	preTestClear(app)
+	// preTestClear(app)
 
 	mux := http.NewServeMux()
 

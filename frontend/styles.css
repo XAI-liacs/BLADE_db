@@ -1440,3 +1440,47 @@ body.modal-open {
     border-radius: 30px;
     background-color: transparent;
 }
+
+.error-box {
+    background: #ffcccc;
+    color: #b30000;
+    border: 1px solid #ff9999;
+    border-radius: 10px;
+    padding: 12px 15px;
+    margin: 10px auto 15px auto;
+    width: 100%;
+    font-size: 14px;
+    text-align: center;
+    box-shadow: inset 3px 3px 6px rgba(150, 0, 0, 0.15),
+                inset -3px -3px 6px rgba(255, 255, 255, 0.5);
+}
+
+.error-box[hidden] {
+    display: none;
+}
+
+
+/* Login Page....*/
+.fluid-container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+
+    align-items: center;
+    align-self: center;
+
+    justify-self: center;
+    justify-content: center;
+    background-color: var(--back-color);
+
+
+}
+
+.fluid-container > .neumorphic-tab-container {
+    margin: 10px;
+    max-width: 600px;
+    align-self: center;
+    align-items: center;
+    gap: 10px;
+}

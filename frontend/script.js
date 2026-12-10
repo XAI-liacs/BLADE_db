@@ -62,13 +62,10 @@ $('.neumorphic-slider__thumb').on('mousedown', function(){
 
 
 document.addEventListener("click", event => {
-
   const button = event.target.closest(".accordion-toggle");
 
   if (!button) return;
-
   console.log("Clicked accordion toggle");
-
   const experiment = button.closest(".experiment-cell");
 
 if (!experiment) return;
@@ -130,7 +127,7 @@ function hidePopupAfterUpload() {
     }, 5000);
 }
 
-zipInput.addEventListener("change", function () {
+zipInput?.addEventListener("change", function () {
     if (!this.files || this.files.length === 0) {
         return;
     }

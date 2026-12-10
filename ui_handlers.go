@@ -39,25 +39,32 @@ func (app *App) signUpHandler(w http.ResponseWriter, r *http.Request) {
 
 	username_regex := regexp.MustCompile(`^[a-zA-Z0-9._-]{4,32}$`)
 	if !username_regex.MatchString(username) {
-		http.Error(w, "Invalid User name.", http.StatusBadRequest)
+		err := "Invalid User name, a user can name is alpha neumeric with '.', '_' and '-' symbols."
+		login_page := components.LoginPage("signup", err)
+		login_page.Render(r.Context(), w)
 		return
 	}
 
 	if len(password) < 10 {
-		http.Error(w, "Password too short, need 10 or more characters.", http.StatusBadRequest)
+		err := "Password too short, need 10 or more characters."
+		login_page := components.LoginPage("signup", err)
+		login_page.Render(r.Context(), w)
 		return
 	}
 
 	_, err = app.State.DB.GetUserNamed(r.Context(), username)
 	if err == nil {
-		http.Error(w, "User already exists.", http.StatusBadRequest)
+		err := "User already exists."
+		login_page := components.LoginPage("signup", err)
+		login_page.Render(r.Context(), w)
 		return
 	}
 	pass_hash := sha256.Sum256([]byte(password))
 
 	api_key, err := GenerateAPIKey()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		login_page := components.LoginPage("signup", "Unable to signup"+err.Error())
+		login_page.Render(r.Context(), w)
 		return
 	}
 
@@ -69,16 +76,18 @@ func (app *App) signUpHandler(w http.ResponseWriter, r *http.Request) {
 		IsAdmin:      false,
 	})
 	if err != nil {
-		http.Error(w, "Unable to create user, "+err.Error(), http.StatusInternalServerError)
+		err := "Unable to create user, " + err.Error()
 		transactional_state.TX.Rollback()
+		login_page := components.LoginPage("signup", err)
+		login_page.Render(r.Context(), w)
 		return
 	}
 	if err := transactional_state.TX.Commit(); err != nil {
 		http.Error(w, "Unable to commit user creation: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	login_page := components.LoginPage("login", "")
+	login_page.Render(r.Context(), w)
 }
 
 func (app *App) loginHandler(w http.ResponseWriter, r *http.Request) {
@@ -139,12 +148,8 @@ func (app *App) homeHandler(w http.ResponseWriter, r *http.Request) {
 	_, err := app.authenticate(r, "html")
 	if err != nil {
 		fmt.Println(err.Error())
-		tmpl, err := template.ParseFiles("frontend/login.html")
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		tmpl.Execute(w, nil)
+		tmpl := components.LoginPage("signup", "")
+		tmpl.Render(r.Context(), w)
 		return
 	}
 	tmpl, err := template.ParseFiles("frontend/index.html")
