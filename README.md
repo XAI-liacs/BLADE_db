@@ -3,7 +3,7 @@
 * This is a web interface with blade database project that translates the postgresql commands to http commands for easy use as the backend in the BladeDB.
 
 ## Database architecture:
-![Database](./src/1.jpeg)
+![Database](./src/1.png)
 
 ## Setting Up PostgreSQL:
 * Run the following command:
