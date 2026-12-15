@@ -62,10 +62,8 @@ func main() {
 	mux.HandleFunc("/signup", app.signUpHandler) // Used to Signup as a user.
 	mux.HandleFunc("/login", app.loginHandler)   // Used to Login as a user.
 
-	mux.HandleFunc("api/runs", app.getRunsHandler)                       // Gets runs for a given experiment = /runs?experiment_id=<experiment_id>
-	mux.HandleFunc("api/solutions", app.getSolutionsLogHandler)          // Gets solutions for a given run = /solutions?run_id=<run_id>
-	mux.HandleFunc("api/experiments", app.getExperimentsHandler)         // Gets experiments uploaded by the user #TODO: add JWT support to show only the users' information.
-	mux.HandleFunc("api/conversationlog", app.getConversationLogHandler) // Gets conversation log for the server.
+	mux.Handle("/api/problems", app.APIAuthMiddleware(http.HandlerFunc(app.problemHandler)))
+	mux.Handle("/api/problems/{problem_Id}", app.APIAuthMiddleware(http.HandlerFunc(app.problemInfoHandler)))
 
 	server := &http.Server{
 		Addr:    ":8080",

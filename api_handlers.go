@@ -2,7 +2,9 @@ package main
 
 import (
 	filehandlers "XAI-liacs/BLADE_db/file_handlers"
+	"XAI-liacs/BLADE_db/internal/database"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -14,6 +16,34 @@ import (
 
 	"github.com/google/uuid"
 )
+
+type userContextKey struct{}
+
+func GetUserFromContext(ctx context.Context) (database.User, bool) {
+	user, ok := ctx.Value(userContextKey{}).(database.User)
+	return user, ok
+}
+
+func (app *App) APIAuthMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fields := strings.Fields(r.Header.Get("Authorization"))
+
+		if len(fields) != 2 || fields[0] != "Bearer" {
+			http.Error(w, "Invalid Authorization header", http.StatusUnauthorized)
+			return
+		}
+
+		user, err := app.State.DB.GetUserWithAPIKey(r.Context(), fields[1])
+		if err != nil {
+			http.Error(w, "Unauthorized, no user with provided API key found.", http.StatusUnauthorized)
+			return
+		}
+
+		ctx := context.WithValue(r.Context(), userContextKey{}, user)
+
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
 
 func healthHandler(w http.ResponseWriter, r *http.Request) {
 	type HealthIndicator struct {
@@ -99,93 +129,123 @@ func (app *App) submitHandler(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(w, "Experiments Uploaded successfully.\n")
 }
 
-func (app *App) getExperimentsHandler(w http.ResponseWriter, r *http.Request) {
-	experiments, err := app.State.DB.GetExperiments(context.Background())
-	if err != nil {
-		http.Error(w, "Unable to fetch experiments "+err.Error(), http.StatusInternalServerError)
+// Returns JSON data for problems filterable by:
+//
+//	Name: ?name_contains="String".
+//
+// Optimisation_Direction: ?optimisation_direction=min/max
+func (app *App) problemHandler(w http.ResponseWriter, r *http.Request) {
+	user, ok := GetUserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized, user data didn't reach endpoint handler", http.StatusUnauthorized)
 		return
 	}
 
-	bin_data, err := json.Marshal(experiments)
+	name := r.URL.Query().Get("name_contains")
+	optimisationDirection := r.URL.Query().Get("optimisation_direction")
+	fmt.Println("Name Contains: " + name + "\nOptimsiation Direction: " + optimisationDirection)
+	problems, err := app.State.DB.GetProblemMetadata(r.Context(), database.GetProblemMetadataParams{
+		UserID: user.ID,
+		NameContains: sql.NullString{
+			String: name,
+			Valid:  name != "",
+		},
+		OptimisationDirection: sql.NullString{
+			String: optimisationDirection,
+			Valid:  optimisationDirection != "",
+		},
+	})
+
 	if err != nil {
-		http.Error(w, "Unable to marshal experiments "+err.Error(), http.StatusInternalServerError)
+		http.Error(w, "Internal Server Error: Database error", http.StatusInternalServerError)
 		return
 	}
 
-	w.Write(bin_data)
+	type ProblemMetadata struct {
+		ID           uuid.UUID `json:"id"`
+		Name         string    `json:"name"`
+		Hash         string    `json:"hash"`
+		Minimisation bool      `json:"minimisation"`
+	}
+
+	wrapper := struct {
+		Problems []ProblemMetadata `json:"problems"`
+	}{
+		Problems: make([]ProblemMetadata, 0, len(problems)),
+	}
+
+	for _, problem := range problems {
+
+		wrapper.Problems = append(wrapper.Problems, ProblemMetadata{
+			ID:           problem.ID,
+			Name:         problem.Name,
+			Hash:         problem.Hash,
+			Minimisation: problem.Minimisation,
+		})
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	fmt.Println("Returned experiments..")
+
+	if err := json.NewEncoder(w).Encode(wrapper); err != nil {
+		// At this point headers/body may already have been written.
+		// Log the error rather than attempting another HTTP response.
+		log.Printf("Failed to encode problem metadata: %v", err)
+	}
 }
 
-func (app *App) getRunsHandler(w http.ResponseWriter, r *http.Request) {
-	experimentID, err := uuid.Parse(r.URL.Query().Get("experiment_id"))
+// Returns JSON data for a problem with problem id given by /problems/{problem_Id}
+func (app *App) problemInfoHandler(w http.ResponseWriter, r *http.Request) {
+	user, ok := GetUserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized, user data didn't reach endpoint handler", http.StatusUnauthorized)
+		return
+	}
+	problemID_string := r.PathValue("problem_Id")
+	problemID, err := uuid.Parse(problemID_string)
 	if err != nil {
-		http.Error(w, "Unable to fetch parse experiment ID "+err.Error(), http.StatusBadRequest)
+		http.Error(w, "Invalid uuid "+problemID_string, http.StatusBadRequest)
+		return
+	}
+	problem, err := app.State.DB.GetProblemInfoForID(r.Context(), database.GetProblemInfoForIDParams{
+		UserID: user.ID,
+		ID:     problemID,
+	})
+	if err != nil {
+		http.Error(w, "Internal Server Error: Database error", http.StatusInternalServerError)
 		return
 	}
 
-	runs, err := app.State.DB.GetRunsForExperiment(context.Background(), experimentID)
-	if err != nil {
-		http.Error(w, "Unable to fetch runs for experiment "+err.Error(), http.StatusInternalServerError)
-		return
+	type ProblemData struct {
+		ID           uuid.UUID       `json:"id"`
+		Name         string          `json:"name"`
+		Hash         string          `json:"hash"`
+		Prompt       string          `json:"prompt"`
+		Evaluator    string          `json:"evaluator"`
+		Minimisation bool            `json:"minimisation"`
+		Config       json.RawMessage `json:"config"`
+		Tags         []string        `json:"tags"`
 	}
 
-	bin_data, err := json.Marshal(runs)
-	if err != nil {
-		http.Error(w, "Unable to marshal runs "+err.Error(), http.StatusInternalServerError)
-		return
+	var config json.RawMessage
+
+	if problem.Config.Valid {
+		config = problem.Config.RawMessage
 	}
 
-	w.Write(bin_data)
-	w.Header().Set("Content-Type", "application/json")
-	fmt.Println("Returned runs..")
-}
-
-func (app *App) getConversationLogHandler(w http.ResponseWriter, r *http.Request) {
-
-	run_id, err := uuid.Parse(r.URL.Query().Get("run_id"))
-	if err != nil {
-		http.Error(w, "Unable to fetch parse run ID "+err.Error(), http.StatusBadRequest)
-		return
+	problem_parsable := ProblemData{
+		ID:           problem.ID,
+		Name:         problem.Name,
+		Hash:         problem.Hash,
+		Prompt:       problem.Hash,
+		Evaluator:    problem.Evaluator,
+		Minimisation: problem.Minimisation,
+		Config:       config,
+		Tags:         problem.Tags,
 	}
 
-	runs, err := app.State.DB.GetConversationLog(context.Background(), run_id)
-	if err != nil {
-		http.Error(w, "Unable to fetch conversation log for run "+err.Error(), http.StatusInternalServerError)
-		return
+	if err := json.NewEncoder(w).Encode(problem_parsable); err != nil {
+		// At this point headers/body may already have been written.
+		// Log the error rather than attempting another HTTP response.
+		log.Printf("Failed to encode problem metadata: %v", err)
 	}
-
-	bin_data, err := json.MarshalIndent(runs, "", "   ")
-	if err != nil {
-		http.Error(w, "Unable to marshal conversation log "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	w.Write(bin_data)
-	w.Header().Set("Content-Type", "application/json")
-	fmt.Println("Returned converation logs..")
-}
-
-func (app *App) getSolutionsLogHandler(w http.ResponseWriter, r *http.Request) {
-	run_id, err := uuid.Parse(r.URL.Query().Get("run_id"))
-	if err != nil {
-		http.Error(w, "Unable to fetch parse run ID "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	solutions, err := app.State.DB.GetSolutionsForRun(context.Background(), run_id)
-	if err != nil {
-		http.Error(w, "Unable to fetch solutions for run "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	bin_data, err := json.MarshalIndent(solutions, "", "   ")
-	if err != nil {
-		http.Error(w, "Unable to marshal solutions "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	w.Write(bin_data)
-	w.Header().Set("Content-Type", "application/json")
-	fmt.Println("Returned solutions..")
 }

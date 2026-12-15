@@ -7,6 +7,7 @@ package database
 
 import (
 	"context"
+	"database/sql"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
@@ -98,6 +99,161 @@ func (q *Queries) GetProblemInfo(ctx context.Context, problemID uuid.UUID) (GetP
 		pq.Array(&i.Tags),
 	)
 	return i, err
+}
+
+const getProblemInfoForID = `-- name: GetProblemInfoForID :one
+SELECT
+    p.id, p.name, p.hash, p.prompt, p.evaluator, p.minimisation, p.config,
+    ARRAY(
+        SELECT t.tag::TEXT
+        FROM tag_problem tp
+        JOIN tag t ON t.id = tp.tag_id
+        WHERE tp.problem_id = p.id
+    )::TEXT[] AS tags
+
+FROM problem p
+WHERE p.id = $1
+AND EXISTS (
+    SELECT 1
+        FROM experiment e
+        JOIN experiment_run er
+            ON er.experiment_id = e.id
+        JOIN run_descriptor rd
+            ON rd.run_id = er.run_id
+        WHERE rd.problem_id = p.id
+        AND (
+            e.is_public = TRUE
+            OR EXISTS (
+                SELECT 1
+                FROM user_experiment ue
+                WHERE ue.experiment_id = e.id
+                  AND ue.user_id = $2
+            )
+        )
+)
+`
+
+type GetProblemInfoForIDParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+type GetProblemInfoForIDRow struct {
+	ID           uuid.UUID
+	Name         string
+	Hash         string
+	Prompt       string
+	Evaluator    string
+	Minimisation bool
+	Config       pqtype.NullRawMessage
+	Tags         []string
+}
+
+func (q *Queries) GetProblemInfoForID(ctx context.Context, arg GetProblemInfoForIDParams) (GetProblemInfoForIDRow, error) {
+	row := q.db.QueryRowContext(ctx, getProblemInfoForID, arg.ID, arg.UserID)
+	var i GetProblemInfoForIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Hash,
+		&i.Prompt,
+		&i.Evaluator,
+		&i.Minimisation,
+		&i.Config,
+		pq.Array(&i.Tags),
+	)
+	return i, err
+}
+
+const getProblemMetadata = `-- name: GetProblemMetadata :many
+SELECT DISTINCT
+    p.id,
+    p.name,
+    p.hash,
+    p.minimisation,
+    p.config
+
+FROM experiment e
+
+JOIN experiment_run er
+    ON er.experiment_id = e.id
+
+JOIN run_descriptor rd
+    ON rd.run_id = er.run_id
+
+JOIN problem p
+    ON p.id = rd.problem_id
+
+WHERE
+    (
+        e.is_public = TRUE
+        OR EXISTS (
+            SELECT 1
+            FROM user_experiment ue
+            WHERE ue.experiment_id = e.id
+              AND ue.user_id = $1
+        )
+    )
+    AND (
+        $2::TEXT IS NULL
+        OR p.name ILIKE '%' || $2::TEXT || '%'
+    )
+    AND (
+        $3::TEXT IS NULL
+        OR (
+            $3::TEXT = 'min'
+            AND p.minimisation = TRUE
+        )
+        OR (
+            $3::TEXT = 'max'
+            AND p.minimisation = FALSE
+        )
+    )
+
+ORDER BY p.name ASC
+`
+
+type GetProblemMetadataParams struct {
+	UserID                uuid.UUID
+	NameContains          sql.NullString
+	OptimisationDirection sql.NullString
+}
+
+type GetProblemMetadataRow struct {
+	ID           uuid.UUID
+	Name         string
+	Hash         string
+	Minimisation bool
+	Config       pqtype.NullRawMessage
+}
+
+func (q *Queries) GetProblemMetadata(ctx context.Context, arg GetProblemMetadataParams) ([]GetProblemMetadataRow, error) {
+	rows, err := q.db.QueryContext(ctx, getProblemMetadata, arg.UserID, arg.NameContains, arg.OptimisationDirection)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetProblemMetadataRow
+	for rows.Next() {
+		var i GetProblemMetadataRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Hash,
+			&i.Minimisation,
+			&i.Config,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getProblems = `-- name: GetProblems :many

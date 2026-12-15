@@ -18,6 +18,11 @@ SELECT * FROM users
 WHERE ID = $1
 LIMIT 1;
 
+-- name: GetUserWithAPIKey :one
+SELECT * FROM users
+WHERE Api_Key = $1
+LIMIT 1;
+
 -- name: SetDefaultVisibility :exec
 UPDATE users
 SET default_visibility = $2
