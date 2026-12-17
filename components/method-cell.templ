@@ -1,9 +1,12 @@
 package components
-import "XAI-liacs/BLADE_db/internal/database"
+import (
+	"net/url"
+	"XAI-liacs/BLADE_db/internal/database"
+)
 
 templ MethodCell(method database.GetMethodsInfoRow) {
 	<div class="compact-cell neumporphic-btn"
-		hx-get={ "/html/method_info?method=" + method.Name }
+		hx-get={ "/html/method_info?method=" + url.QueryEscape(method.Name)  }
             hx-target="#right-panel"
             hx-indicator="#right-panel"
             hx-swap="innerHTML"

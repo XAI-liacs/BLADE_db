@@ -83,3 +83,17 @@ FROM llm
 LEFT JOIN solution_counts sc
     ON sc.llm_id = llm.id
 WHERE llm.model = sqlc.arg(model);
+
+-- name: GetLLMGroupedByModel :many
+SELECT
+    l.model,
+    JSON_AGG(
+        TO_JSONB(l)
+    ) AS llms
+FROM llm l
+GROUP BY l.model;
+
+
+-- name: GetLLMByID :one
+SELECT * from llm
+    WHERE llm.id = $1;

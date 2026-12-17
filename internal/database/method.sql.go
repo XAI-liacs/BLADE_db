@@ -44,6 +44,75 @@ func (q *Queries) CreateMethod(ctx context.Context, arg CreateMethodParams) (uui
 	return id, err
 }
 
+const getMethodMetadataVisibleToUser = `-- name: GetMethodMetadataVisibleToUser :many
+SELECT
+    m.source,
+    JSONB_AGG(
+        JSONB_BUILD_OBJECT(
+            'id', m.id,
+            'name', m.name,
+            'hash', m.hash,
+            'with_llm', llm.models,
+            'run_count', run_stats.run_count
+        )
+        ORDER BY run_stats.run_count DESC, m.name
+    ) AS methods
+FROM method m
+
+JOIN LATERAL (
+    SELECT
+        ARRAY_AGG(DISTINCT l.model)::TEXT[] AS models
+    FROM method_llm ml
+    JOIN llm l ON l.id = ml.llm_id
+    WHERE ml.method_id = m.id
+) llm ON TRUE
+
+JOIN LATERAL (
+    SELECT
+        COUNT(DISTINCT rd.run_id)::INT AS run_count
+    FROM run_descriptor rd
+    JOIN run r ON r.id = rd.run_id
+    JOIN experiment_run er ON er.run_id = r.id
+    JOIN experiment e ON e.id = er.experiment_id
+    LEFT JOIN user_experiment ue
+        ON ue.experiment_id = e.id
+        AND ue.user_id = $1
+    WHERE rd.method_id = m.id
+      AND (ue.user_id IS NOT NULL OR e.is_public)
+) run_stats ON TRUE
+
+GROUP BY m.source
+ORDER BY m.source
+`
+
+type GetMethodMetadataVisibleToUserRow struct {
+	Source  string
+	Methods json.RawMessage
+}
+
+func (q *Queries) GetMethodMetadataVisibleToUser(ctx context.Context, userID uuid.UUID) ([]GetMethodMetadataVisibleToUserRow, error) {
+	rows, err := q.db.QueryContext(ctx, getMethodMetadataVisibleToUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetMethodMetadataVisibleToUserRow
+	for rows.Next() {
+		var i GetMethodMetadataVisibleToUserRow
+		if err := rows.Scan(&i.Source, &i.Methods); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getMethodStats = `-- name: GetMethodStats :many
 SELECT
     m.id, m.name, m.hash, m.source, m.config,
@@ -140,6 +209,65 @@ func (q *Queries) GetMethodStats(ctx context.Context, name string) ([]GetMethodS
 		return nil, err
 	}
 	return items, nil
+}
+
+const getMethodWithID = `-- name: GetMethodWithID :one
+SELECT
+    m.id, m.name, m.hash, m.source, m.config,
+    COALESCE(
+        JSON_AGG(DISTINCT l),
+        '[]'::json
+    )::json AS llms
+FROM method m
+JOIN method_llm ml
+    ON ml.method_id = m.id
+JOIN llm l
+    ON l.id = ml.llm_id
+WHERE m.id = $1
+AND EXISTS (
+    SELECT 1
+    FROM run_descriptor rd
+    JOIN run r
+        ON r.id = rd.run_id
+    JOIN experiment_run er
+        ON er.run_id = r.id
+    JOIN experiment e
+        ON e.id = er.experiment_id
+    LEFT JOIN user_experiment ue
+        ON ue.experiment_id = e.id
+        AND ue.user_id = $2
+    WHERE rd.method_id = m.id
+      AND (ue.user_id IS NOT NULL OR e.is_public)
+)
+GROUP BY m.id
+`
+
+type GetMethodWithIDParams struct {
+	MethodID uuid.UUID
+	UserID   uuid.UUID
+}
+
+type GetMethodWithIDRow struct {
+	ID     uuid.UUID
+	Name   string
+	Hash   string
+	Source string
+	Config json.RawMessage
+	Llms   json.RawMessage
+}
+
+func (q *Queries) GetMethodWithID(ctx context.Context, arg GetMethodWithIDParams) (GetMethodWithIDRow, error) {
+	row := q.db.QueryRowContext(ctx, getMethodWithID, arg.MethodID, arg.UserID)
+	var i GetMethodWithIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Hash,
+		&i.Source,
+		&i.Config,
+		&i.Llms,
+	)
+	return i, err
 }
 
 const getMethods = `-- name: GetMethods :many

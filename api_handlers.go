@@ -249,3 +249,180 @@ func (app *App) problemInfoHandler(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Failed to encode problem metadata: %v", err)
 	}
 }
+
+// Returns JSON data for basic methods metadata, grouped by source.:
+// Methods is not expected to be a long list, filters not necessary.
+//
+//	Only provides metadata for methods that are visible to the user with api_key.
+func (app *App) methodHandler(w http.ResponseWriter, r *http.Request) {
+	user, ok := GetUserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized, user data didn't reach endpoint handler", http.StatusUnauthorized)
+		return
+	}
+
+	methods, err := app.State.DB.GetMethodMetadataVisibleToUser(r.Context(), user.ID)
+	if err != nil {
+		http.Error(w, "Internal Server Error: Database error"+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	type Method struct {
+		Source  string          `json:"source"`
+		Methods json.RawMessage `json:"methods"`
+	}
+
+	wrapper := struct {
+		Methods []Method `json:"method_metadata"`
+	}{
+		Methods: make([]Method, 0, len(methods)),
+	}
+
+	for _, method := range methods {
+		codable_method := Method{
+			Source:  method.Source,
+			Methods: method.Methods,
+		}
+		wrapper.Methods = append(wrapper.Methods, codable_method)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+
+	if err := json.NewEncoder(w).Encode(wrapper); err != nil {
+		// At this point headers/body may already have been written.
+		// Log the error rather than attempting another HTTP response.
+		log.Printf("Failed to encode problem metadata: %v", err)
+	}
+}
+
+// Returns the details about the method.
+func (app *App) methodInfoHandler(w http.ResponseWriter, r *http.Request) {
+	user, ok := GetUserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized, user data didn't reach endpoint handler", http.StatusUnauthorized)
+		return
+	}
+	methodID_string := r.PathValue("method_Id")
+	methodID, err := uuid.Parse(methodID_string)
+	if err != nil {
+		http.Error(w, "Invalid uuid "+methodID_string, http.StatusBadRequest)
+		return
+	}
+
+	method_db, err := app.State.DB.GetMethodWithID(r.Context(), database.GetMethodWithIDParams{
+		UserID:   user.ID,
+		MethodID: methodID,
+	})
+	if err != nil {
+		log.Println("Error fetching method in /methods/{method_ID}, " + err.Error())
+		http.Error(w, "Couldn't find method "+methodID_string+" either the associated experiment is not public or it's not your experiment. ", http.StatusBadRequest)
+		return
+	}
+
+	type Method struct {
+		ID     uuid.UUID       `json:"id"`
+		Name   string          `json:"name"`
+		Hash   string          `json:"hash"`
+		Source string          `json:"source"`
+		Config json.RawMessage `json:"config"`
+		Llms   json.RawMessage `json:"llms"`
+	}
+
+	method := Method{
+		ID:     method_db.ID,
+		Name:   method_db.Name,
+		Hash:   method_db.Hash,
+		Source: method_db.Source,
+		Config: method_db.Config,
+		Llms:   method_db.Llms,
+	}
+	w.Header().Set("Content-Type", "application/json")
+
+	if err := json.NewEncoder(w).Encode(method); err != nil {
+		// At this point headers/body may already have been written.
+		// Log the error rather than attempting another HTTP response.
+		log.Printf("Failed to encode problem metadata: %v", err)
+	}
+}
+
+// Return all llms in the database, with success rate.
+func (app *App) handleLLMs(w http.ResponseWriter, r *http.Request) {
+
+	llms, err := app.State.DB.GetLLMGroupedByModel(r.Context())
+	if err != nil {
+		http.Error(w, "Cannot get llms: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	type LLMGrouped struct {
+		Model string          `json:"model"`
+		LLM   json.RawMessage `json:"llms"`
+	}
+
+	llm_encodable := make([]LLMGrouped, 0, len(llms))
+	for _, llm := range llms {
+		llm_encodable = append(llm_encodable, LLMGrouped{
+			Model: llm.Model,
+			LLM:   llm.Llms,
+		})
+	}
+	w.Header().Set("Content-Type", "application/json")
+
+	if err := json.NewEncoder(w).Encode(llm_encodable); err != nil {
+		// At this point headers/body may already have been written.
+		// Log the error rather than attempting another HTTP response.
+		log.Printf("Failed to encode problem metadata: %v", err)
+	}
+}
+
+// Returns the details about the LLM.
+func (app *App) handleLLM(w http.ResponseWriter, r *http.Request) {
+	_, ok := GetUserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized, user data didn't reach endpoint handler", http.StatusUnauthorized)
+		return
+	}
+	llmID_string := r.PathValue("llm_Id")
+	llmID, err := uuid.Parse(llmID_string)
+	if err != nil {
+		http.Error(w, "Invalid uuid "+llmID_string, http.StatusBadRequest)
+		return
+	}
+
+	llm_db, err := app.State.DB.GetLLMByID(r.Context(), llmID)
+	if err != nil {
+		log.Println("Error fetching method in /llm/{llm_Id}, " + err.Error())
+		http.Error(w, "Couldn't find method "+llmID_string+" either the associated experiment is not public or it's not your experiment. ", http.StatusBadRequest)
+		return
+	}
+
+	type LLM struct {
+		ID       uuid.UUID       `json:"id"`
+		Model    string          `json:"model"`
+		Hash     string          `json:"hash"`
+		Hardware json.RawMessage `json:"hardware"`
+		Config   json.RawMessage `json:"config"`
+	}
+
+	var hardware json.RawMessage
+
+	if llm_db.Hardware.Valid {
+		hardware = llm_db.Hardware.RawMessage
+	}
+
+	llm := LLM{
+		ID:       llm_db.ID,
+		Model:    llm_db.Model,
+		Hash:     llm_db.Hash,
+		Hardware: hardware,
+		Config:   llm_db.Config,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+
+	if err := json.NewEncoder(w).Encode(llm); err != nil {
+		// At this point headers/body may already have been written.
+		// Log the error rather than attempting another HTTP response.
+		log.Printf("Failed to encode problem metadata: %v", err)
+	}
+}

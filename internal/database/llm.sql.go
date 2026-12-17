@@ -131,6 +131,62 @@ func (q *Queries) GetCloudLLMs(ctx context.Context, sort string) ([]GetCloudLLMs
 	return items, nil
 }
 
+const getLLMByID = `-- name: GetLLMByID :one
+SELECT id, model, hash, hardware, config from llm
+    WHERE llm.id = $1
+`
+
+func (q *Queries) GetLLMByID(ctx context.Context, id uuid.UUID) (Llm, error) {
+	row := q.db.QueryRowContext(ctx, getLLMByID, id)
+	var i Llm
+	err := row.Scan(
+		&i.ID,
+		&i.Model,
+		&i.Hash,
+		&i.Hardware,
+		&i.Config,
+	)
+	return i, err
+}
+
+const getLLMGroupedByModel = `-- name: GetLLMGroupedByModel :many
+SELECT
+    l.model,
+    JSON_AGG(
+        TO_JSONB(l)
+    ) AS llms
+FROM llm l
+GROUP BY l.model
+`
+
+type GetLLMGroupedByModelRow struct {
+	Model string
+	Llms  json.RawMessage
+}
+
+func (q *Queries) GetLLMGroupedByModel(ctx context.Context) ([]GetLLMGroupedByModelRow, error) {
+	rows, err := q.db.QueryContext(ctx, getLLMGroupedByModel)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetLLMGroupedByModelRow
+	for rows.Next() {
+		var i GetLLMGroupedByModelRow
+		if err := rows.Scan(&i.Model, &i.Llms); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getLLMSolutionCounts = `-- name: GetLLMSolutionCounts :many
 WITH single_llm_runs AS (
     SELECT
