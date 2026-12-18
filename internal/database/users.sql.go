@@ -64,18 +64,25 @@ func (q *Queries) GetUserNamed(ctx context.Context, name string) (User, error) {
 }
 
 const getUserWithAPIKey = `-- name: GetUserWithAPIKey :one
-SELECT id, name, password_hash, api_key, default_visibility, is_admin FROM users
+SELECT u.id, u.name, u.api_key, u.default_visibility, u.is_admin FROM users u
 WHERE Api_Key = $1
 LIMIT 1
 `
 
-func (q *Queries) GetUserWithAPIKey(ctx context.Context, apiKey string) (User, error) {
+type GetUserWithAPIKeyRow struct {
+	ID                uuid.UUID
+	Name              string
+	ApiKey            string
+	DefaultVisibility bool
+	IsAdmin           bool
+}
+
+func (q *Queries) GetUserWithAPIKey(ctx context.Context, apiKey string) (GetUserWithAPIKeyRow, error) {
 	row := q.db.QueryRowContext(ctx, getUserWithAPIKey, apiKey)
-	var i User
+	var i GetUserWithAPIKeyRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.PasswordHash,
 		&i.ApiKey,
 		&i.DefaultVisibility,
 		&i.IsAdmin,

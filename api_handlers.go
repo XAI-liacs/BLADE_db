@@ -13,14 +13,15 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 )
 
 type userContextKey struct{}
 
-func GetUserFromContext(ctx context.Context) (database.User, bool) {
-	user, ok := ctx.Value(userContextKey{}).(database.User)
+func GetUserFromContext(ctx context.Context) (database.GetUserWithAPIKeyRow, bool) {
+	user, ok := ctx.Value(userContextKey{}).(database.GetUserWithAPIKeyRow)
 	return user, ok
 }
 
@@ -216,14 +217,15 @@ func (app *App) problemInfoHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type ProblemData struct {
-		ID           uuid.UUID       `json:"id"`
-		Name         string          `json:"name"`
-		Hash         string          `json:"hash"`
-		Prompt       string          `json:"prompt"`
-		Evaluator    string          `json:"evaluator"`
-		Minimisation bool            `json:"minimisation"`
-		Config       json.RawMessage `json:"config"`
-		Tags         []string        `json:"tags"`
+		ID            uuid.UUID       `json:"id"`
+		Name          string          `json:"name"`
+		Hash          string          `json:"hash"`
+		Prompt        string          `json:"prompt"`
+		Evaluator     string          `json:"evaluator"`
+		Minimisation  bool            `json:"minimisation"`
+		Config        json.RawMessage `json:"config"`
+		Tags          []string        `json:"tags"`
+		ExperimentIds []uuid.UUID     `json:"associated_experiments"`
 	}
 
 	var config json.RawMessage
@@ -233,14 +235,15 @@ func (app *App) problemInfoHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	problem_parsable := ProblemData{
-		ID:           problem.ID,
-		Name:         problem.Name,
-		Hash:         problem.Hash,
-		Prompt:       problem.Hash,
-		Evaluator:    problem.Evaluator,
-		Minimisation: problem.Minimisation,
-		Config:       config,
-		Tags:         problem.Tags,
+		ID:            problem.ID,
+		Name:          problem.Name,
+		Hash:          problem.Hash,
+		Prompt:        problem.Hash,
+		Evaluator:     problem.Evaluator,
+		Minimisation:  problem.Minimisation,
+		Config:        config,
+		Tags:          problem.Tags,
+		ExperimentIds: problem.ExperimentIds,
 	}
 
 	if err := json.NewEncoder(w).Encode(problem_parsable); err != nil {
@@ -423,6 +426,189 @@ func (app *App) handleLLM(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewEncoder(w).Encode(llm); err != nil {
 		// At this point headers/body may already have been written.
 		// Log the error rather than attempting another HTTP response.
-		log.Printf("Failed to encode problem metadata: %v", err)
+		log.Printf("Failed to encode llms metadata: %v", err)
+	}
+}
+
+// Experiments;
+// Returns a list of experiments:
+// TODO: Add filter and sorts:
+// Filters: problem, method, llm, owner, budget_min/budget_max, dimension, tag, created_after, status, q (free text?).
+// Sorting: sort=created_at|n_runs|best_fitness.
+func (app *App) handleExperiments(w http.ResponseWriter, r *http.Request) {
+	user, ok := GetUserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized, user data didn't reach endpoint handler", http.StatusUnauthorized)
+		return
+	}
+
+	experiments, err := app.State.DB.GetAllExperimentsForUser(r.Context(), database.GetAllExperimentsForUserParams{
+		UserID:     user.ID,
+		SortColumn: "Name",
+	})
+
+	if err != nil {
+		http.Error(w, "Unable to fetch experiments, "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	type Experiment struct {
+		ID        uuid.UUID `json:"id"`
+		Name      string    `json:"name"`
+		StartDate time.Time `json:"start_date"`
+		EndDate   time.Time `json:"end_date"`
+	}
+
+	exportable_experiments := make([]Experiment, 0, len(experiments))
+
+	for _, experiment := range experiments {
+		exportable_experiment := Experiment{
+			ID:        experiment.ID,
+			Name:      experiment.Name,
+			StartDate: experiment.StartDate,
+			EndDate:   experiment.EndDate,
+		}
+		exportable_experiments = append(exportable_experiments, exportable_experiment)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+
+	if err := json.NewEncoder(w).Encode(exportable_experiments); err != nil {
+		// At this point headers/body may already have been written.
+		// Log the error rather than attempting another HTTP response.
+		log.Printf("Failed to encode llms metadata: %v", err)
+	}
+}
+
+// Returns details about the experiment with given ID:
+func (app *App) handleExperimentwithID(w http.ResponseWriter, r *http.Request) {
+	user, ok := GetUserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized, user data didn't reach endpoint handler", http.StatusUnauthorized)
+		return
+	}
+
+	experimentID_string := r.PathValue("experiment_Id")
+	experimentID, err := uuid.Parse(experimentID_string)
+	if err != nil {
+		http.Error(w, "Invalid uuid "+experimentID_string, http.StatusBadRequest)
+		return
+	}
+
+	experiment, err := app.State.DB.GetExperimentWithIDForUser(r.Context(), database.GetExperimentWithIDForUserParams{
+		UserID: user.ID,
+		ID:     experimentID,
+	})
+
+	if err != nil {
+		http.Error(w, "Unable to fetch experiment "+experimentID_string+", "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	type Experiment struct {
+		ID        uuid.UUID `json:"id"`
+		Name      string    `json:"name"`
+		StartDate time.Time `json:"start_date"`
+		EndDate   time.Time `json:"end_date"`
+	}
+
+	exportable_experiment := Experiment{
+		ID:        experiment.ID,
+		Name:      experiment.Name,
+		StartDate: experiment.StartDate,
+		EndDate:   experiment.EndDate,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+
+	if err := json.NewEncoder(w).Encode(exportable_experiment); err != nil {
+		// At this point headers/body may already have been written.
+		// Log the error rather than attempting another HTTP response.
+		log.Printf("Failed to encode llms metadata: %v", err)
+	}
+}
+
+func (app *App) WhoAmI(w http.ResponseWriter, r *http.Request) {
+	user, ok := GetUserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unautorized user, no user in the context.", http.StatusUnauthorized)
+	}
+
+	type User struct {
+		ID                uuid.UUID `json:"id"`
+		Name              string    `json:"name"`
+		ApiKey            string    `json:"api_key"`
+		DefaultVisibility bool      `json:"default_visibility_is_public"`
+		IsAdmin           bool      `json:"is_admin"`
+	}
+
+	exportableUser := User{
+		ID:                user.ID,
+		Name:              user.Name,
+		ApiKey:            user.ApiKey,
+		DefaultVisibility: user.DefaultVisibility,
+		IsAdmin:           user.IsAdmin,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+
+	if err := json.NewEncoder(w).Encode(exportableUser); err != nil {
+		// At this point headers/body may already have been written.
+		// Log the error rather than attempting another HTTP response.
+		log.Printf("Failed to encode user metadata: %v", err)
+	}
+}
+
+func (app *App) UpdateAPI(w http.ResponseWriter, r *http.Request) {
+	user, ok := GetUserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unautorized user, no user in the context.", http.StatusUnauthorized)
+	}
+
+	api, err := GenerateAPIKey()
+	if err != nil {
+		http.Error(w, "Unable to generate key: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writerContext, err := app.State.GetTransactionalState(r.Context())
+	defer writerContext.TX.Commit()
+
+	if err != nil {
+		writerContext.TX.Rollback()
+		http.Error(w, "Unable to generate key: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	if err = writerContext.DB.UpdateAPIKey(r.Context(), database.UpdateAPIKeyParams{
+		ID:     user.ID,
+		ApiKey: api,
+	}); err != nil {
+		writerContext.TX.Rollback()
+		http.Error(w, "Unable to set api key: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	type User struct {
+		ID                uuid.UUID `json:"id"`
+		Name              string    `json:"name"`
+		ApiKey            string    `json:"api_key"`
+		DefaultVisibility bool      `json:"default_visibility_is_public"`
+		IsAdmin           bool      `json:"is_admin"`
+	}
+
+	exportableUser := User{
+		ID:                user.ID,
+		Name:              user.Name,
+		ApiKey:            api,
+		DefaultVisibility: user.DefaultVisibility,
+		IsAdmin:           user.IsAdmin,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+
+	if err := json.NewEncoder(w).Encode(exportableUser); err != nil {
+		// At this point headers/body may already have been written.
+		// Log the error rather than attempting another HTTP response.
+		log.Printf("Failed to encode user metadata: %v", err)
 	}
 }

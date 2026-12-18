@@ -113,6 +113,39 @@ func (q *Queries) GetAllExperimentsForUser(ctx context.Context, arg GetAllExperi
 	return items, nil
 }
 
+const getExperimentWithIDForUser = `-- name: GetExperimentWithIDForUser :one
+SELECT e.id, e.name, e.start_date, e.end_date, e.is_public
+FROM experiment e
+WHERE e.id = $2
+  AND (
+      e.is_public
+      OR EXISTS (
+          SELECT 1
+          FROM user_experiment ue
+          WHERE ue.experiment_id = e.id
+            AND ue.user_id = $1
+      )
+  )
+`
+
+type GetExperimentWithIDForUserParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) GetExperimentWithIDForUser(ctx context.Context, arg GetExperimentWithIDForUserParams) (Experiment, error) {
+	row := q.db.QueryRowContext(ctx, getExperimentWithIDForUser, arg.UserID, arg.ID)
+	var i Experiment
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.StartDate,
+		&i.EndDate,
+		&i.IsPublic,
+	)
+	return i, err
+}
+
 const getExperiments = `-- name: GetExperiments :many
 SELECT id, name, start_date, end_date, is_public FROM experiment
 `

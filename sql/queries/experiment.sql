@@ -73,3 +73,17 @@ UPDATE experiment
 SET is_public = NOT is_public
 WHERE id = $1
 RETURNING is_public;
+
+-- name: GetExperimentWithIDForUser :one
+SELECT e.*
+FROM experiment e
+WHERE e.id = $2
+  AND (
+      e.is_public
+      OR EXISTS (
+          SELECT 1
+          FROM user_experiment ue
+          WHERE ue.experiment_id = e.id
+            AND ue.user_id = $1
+      )
+  );

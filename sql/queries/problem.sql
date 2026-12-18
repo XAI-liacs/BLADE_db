@@ -124,30 +124,50 @@ ORDER BY p.name ASC;
 -- name: GetProblemInfoForID :one
 SELECT
     p.*,
+
     ARRAY(
         SELECT t.tag::TEXT
         FROM tag_problem tp
         JOIN tag t ON t.id = tp.tag_id
         WHERE tp.problem_id = p.id
-    )::TEXT[] AS tags
+    )::TEXT[] AS tags,
 
-FROM problem p
-WHERE p.id = $1
-AND EXISTS (
-    SELECT 1
+    ARRAY(
+        SELECT DISTINCT e.id
         FROM experiment e
         JOIN experiment_run er
             ON er.experiment_id = e.id
         JOIN run_descriptor rd
             ON rd.run_id = er.run_id
         WHERE rd.problem_id = p.id
-        AND (
-            e.is_public = TRUE
-            OR EXISTS (
-                SELECT 1
-                FROM user_experiment ue
-                WHERE ue.experiment_id = e.id
-                  AND ue.user_id = $2
-            )
-        )
+          AND (
+              e.is_public = TRUE
+              OR EXISTS (
+                  SELECT 1
+                  FROM user_experiment ue
+                  WHERE ue.experiment_id = e.id
+                    AND ue.user_id = $2
+              )
+          )
+    )::UUID[] AS experiment_ids
+
+FROM problem p
+WHERE p.id = $1
+AND EXISTS (
+    SELECT 1
+    FROM experiment e
+    JOIN experiment_run er
+        ON er.experiment_id = e.id
+    JOIN run_descriptor rd
+        ON rd.run_id = er.run_id
+    WHERE rd.problem_id = p.id
+      AND (
+          e.is_public = TRUE
+          OR EXISTS (
+              SELECT 1
+              FROM user_experiment ue
+              WHERE ue.experiment_id = e.id
+                AND ue.user_id = $2
+          )
+      )
 );

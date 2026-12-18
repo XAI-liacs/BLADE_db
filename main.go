@@ -68,6 +68,10 @@ func main() {
 	mux.Handle("/api/methods/{method_Id}", app.APIAuthMiddleware(http.HandlerFunc(app.methodInfoHandler)))
 	mux.Handle("/api/llms", app.APIAuthMiddleware(http.HandlerFunc(app.handleLLM)))
 	mux.Handle("/api/llms/{llm_Id}", app.APIAuthMiddleware(http.HandlerFunc(app.handleLLM)))
+	mux.Handle("/api/experiments", app.APIAuthMiddleware(http.HandlerFunc(app.handleExperiments)))
+	mux.Handle("/api/experiments/{experiment_Id}", app.APIAuthMiddleware(http.HandlerFunc(app.handleExperimentwithID)))
+	mux.Handle("/api/users/me", app.APIAuthMiddleware(http.HandlerFunc(app.WhoAmI)))
+	mux.Handle("/api/users/me/update_api", app.APIAuthMiddleware(http.HandlerFunc(app.UpdateAPI)))
 
 	server := &http.Server{
 		Addr:    ":8080",

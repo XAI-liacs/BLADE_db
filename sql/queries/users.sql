@@ -19,7 +19,7 @@ WHERE ID = $1
 LIMIT 1;
 
 -- name: GetUserWithAPIKey :one
-SELECT * FROM users
+SELECT u.id, u.name, u.api_key, u.default_visibility, u.is_admin FROM users u
 WHERE Api_Key = $1
 LIMIT 1;
 

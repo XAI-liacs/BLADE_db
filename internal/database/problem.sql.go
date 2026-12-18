@@ -104,32 +104,52 @@ func (q *Queries) GetProblemInfo(ctx context.Context, problemID uuid.UUID) (GetP
 const getProblemInfoForID = `-- name: GetProblemInfoForID :one
 SELECT
     p.id, p.name, p.hash, p.prompt, p.evaluator, p.minimisation, p.config,
+
     ARRAY(
         SELECT t.tag::TEXT
         FROM tag_problem tp
         JOIN tag t ON t.id = tp.tag_id
         WHERE tp.problem_id = p.id
-    )::TEXT[] AS tags
+    )::TEXT[] AS tags,
 
-FROM problem p
-WHERE p.id = $1
-AND EXISTS (
-    SELECT 1
+    ARRAY(
+        SELECT DISTINCT e.id
         FROM experiment e
         JOIN experiment_run er
             ON er.experiment_id = e.id
         JOIN run_descriptor rd
             ON rd.run_id = er.run_id
         WHERE rd.problem_id = p.id
-        AND (
-            e.is_public = TRUE
-            OR EXISTS (
-                SELECT 1
-                FROM user_experiment ue
-                WHERE ue.experiment_id = e.id
-                  AND ue.user_id = $2
-            )
-        )
+          AND (
+              e.is_public = TRUE
+              OR EXISTS (
+                  SELECT 1
+                  FROM user_experiment ue
+                  WHERE ue.experiment_id = e.id
+                    AND ue.user_id = $2
+              )
+          )
+    )::UUID[] AS experiment_ids
+
+FROM problem p
+WHERE p.id = $1
+AND EXISTS (
+    SELECT 1
+    FROM experiment e
+    JOIN experiment_run er
+        ON er.experiment_id = e.id
+    JOIN run_descriptor rd
+        ON rd.run_id = er.run_id
+    WHERE rd.problem_id = p.id
+      AND (
+          e.is_public = TRUE
+          OR EXISTS (
+              SELECT 1
+              FROM user_experiment ue
+              WHERE ue.experiment_id = e.id
+                AND ue.user_id = $2
+          )
+      )
 )
 `
 
@@ -139,14 +159,15 @@ type GetProblemInfoForIDParams struct {
 }
 
 type GetProblemInfoForIDRow struct {
-	ID           uuid.UUID
-	Name         string
-	Hash         string
-	Prompt       string
-	Evaluator    string
-	Minimisation bool
-	Config       pqtype.NullRawMessage
-	Tags         []string
+	ID            uuid.UUID
+	Name          string
+	Hash          string
+	Prompt        string
+	Evaluator     string
+	Minimisation  bool
+	Config        pqtype.NullRawMessage
+	Tags          []string
+	ExperimentIds []uuid.UUID
 }
 
 func (q *Queries) GetProblemInfoForID(ctx context.Context, arg GetProblemInfoForIDParams) (GetProblemInfoForIDRow, error) {
@@ -161,6 +182,7 @@ func (q *Queries) GetProblemInfoForID(ctx context.Context, arg GetProblemInfoFor
 		&i.Minimisation,
 		&i.Config,
 		pq.Array(&i.Tags),
+		pq.Array(&i.ExperimentIds),
 	)
 	return i, err
 }
